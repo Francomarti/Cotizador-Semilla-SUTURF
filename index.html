@@ -317,11 +317,7 @@
   <div class="field-row">
     <div class="field">
       <label for="producto">Producto</label>
-      <select id="producto">
-        <option value="eminence">Raigrás perenne Eminence</option>
-        <option value="tucan">Raigrás perenne Tucán</option>
-        <option value="bermuda">Bermudagrass sin pelar</option>
-      </select>
+      <select id="producto"></select>
     </div>
     <div class="field">
       <label for="kg">Kilos</label>
@@ -367,16 +363,8 @@
         <input type="number" id="finClub" value="0" min="0" step="1">
       </div>
     </div>
-    <div class="adjust-row">
-      <div class="field">
-        <label for="bonifRaigras">Bonificación Cencerro asegurada — Raigrás (%)</label>
-        <input type="number" id="bonifRaigras" value="10" min="0" step="1">
-      </div>
-      <div class="field">
-        <label for="bonifBermuda">Bonificación Cencerro asegurada — Bermuda (%)</label>
-        <input type="number" id="bonifBermuda" value="5" min="0" step="1">
-      </div>
-    </div>
+    <div class="adjust-row" id="bonifGrid"></div>
+    <div class="foot">Bonificación por volumen que tenés asegurada con Cencerro, por especie. Raigrás anual, festuca alta (5% desde 500 kg, 10% desde 1.000 kg), trébol y bermuda (5% desde 200 kg): cargá el % cuando tengas el volumen confirmado. Festuca rubra y poa no tienen bonificación.</div>
   </details>
 
   <div class="foot">
@@ -410,11 +398,7 @@
   <div class="field-row">
     <div class="field">
       <label for="productoJ">Producto</label>
-      <select id="productoJ">
-        <option value="eminence">Raigrás perenne Eminence</option>
-        <option value="tucan">Raigrás perenne Tucán</option>
-        <option value="bermuda">Bermudagrass sin pelar</option>
-      </select>
+      <select id="productoJ"></select>
     </div>
     <div class="field">
       <label for="kgJ">Kilos</label>
@@ -466,11 +450,78 @@
 </div>
 
 <script>
-const PRODUCTOS = {
-  eminence: { nombre: "Eminence", precio: 3.05, categoria: "raigras" },
-  tucan:    { nombre: "Tucán",    precio: 2.85, categoria: "raigras" },
-  bermuda:  { nombre: "Bermuda",  precio: 8.95, categoria: "bermuda" }
+// Lista Cencerro Comercio (nov 2026) — USD/kg + IVA, camión en Coronel Suárez
+// bonif = bonificación por volumen asegurada por especie (%), editable en "Ajustar margen / financiación"
+const CATEGORIAS = {
+  raigras:       { label: "Raigrás perenne", bonif: 10 },
+  raigras_anual: { label: "Raigrás anual",   bonif: 0 },
+  festuca_alta:  { label: "Festuca alta",    bonif: 0 },
+  festuca_rubra: { label: "Festuca rubra",   bonif: 0, sinBonif: true },
+  poa:           { label: "Poa pratensis",   bonif: 0, sinBonif: true },
+  trebol:        { label: "Trébol blanco",   bonif: 0 },
+  bermuda:       { label: "Bermuda",         bonif: 5 }
 };
+const PRODUCTOS = {
+  // Raigrás perenne
+  eminence:   { grupo: "Raigrás perenne", nombre: "Eminence",              bolsa: "20 kg", precio: 3.05, categoria: "raigras" },
+  eminence5:  { grupo: "Raigrás perenne", nombre: "Eminence",              bolsa: "5 kg",  precio: 3.25, categoria: "raigras" },
+  tucan:      { grupo: "Raigrás perenne", nombre: "Tucán (agotado en lista nov.)", bolsa: "20 kg", precio: 2.85, categoria: "raigras" },
+  tucan5:     { grupo: "Raigrás perenne", nombre: "Tucán",                 bolsa: "5 kg",  precio: 3.05, categoria: "raigras" },
+  blend:      { grupo: "Raigrás perenne", nombre: "Blend Tucán + Meteoro", bolsa: "20 kg", precio: 2.85, categoria: "raigras" },
+  perenne10:  { grupo: "Raigrás perenne", nombre: "Raigrás perenne (x 1 kg)", bolsa: "10 kg", precio: 3.75, categoria: "raigras" },
+  // Raigrás anual
+  yapa:       { grupo: "Raigrás anual", nombre: "Yapa", bolsa: "20 kg", precio: 1.20, categoria: "raigras_anual" },
+  // Festuca alta
+  titan:      { grupo: "Festuca alta", nombre: "Titán GLX", bolsa: "20 kg", precio: 3.90, categoria: "festuca_alta" },
+  titan5:     { grupo: "Festuca alta", nombre: "Titán GLX", bolsa: "5 kg",  precio: 4.10, categoria: "festuca_alta" },
+  // Festuca rubra
+  rubra:      { grupo: "Festuca rubra", nombre: "Festuca rubra", bolsa: "15 kg", precio: 5.30, categoria: "festuca_rubra" },
+  // Poa
+  poa:        { grupo: "Poa pratensis", nombre: "Poa pratensis", bolsa: "15 kg", precio: 4.10, categoria: "poa" },
+  // Trébol blanco
+  pericon:    { grupo: "Trébol blanco", nombre: "Pericón", bolsa: "25 kg", precio: 5.50, categoria: "trebol" },
+  pericon5:   { grupo: "Trébol blanco", nombre: "Pericón", bolsa: "5 kg",  precio: 5.70, categoria: "trebol" },
+  // Bermuda
+  bermuda:    { grupo: "Bermuda", nombre: "Bermudagrass sin pelar", bolsa: "25 kg", precio: 8.95, categoria: "bermuda" },
+  bermuda5:   { grupo: "Bermuda", nombre: "Bermudagrass sin pelar", bolsa: "5 kg",  precio: 9.25, categoria: "bermuda" }
+};
+
+function bonifDe(categoria){
+  const el = document.getElementById("bonif_" + categoria);
+  return (parseFloat(el && el.value) || 0) / 100;
+}
+
+function poblarProductos(){
+  ["producto","productoJ"].forEach(id => {
+    const sel = document.getElementById(id);
+    const grupos = {};
+    Object.keys(PRODUCTOS).forEach(key => {
+      const p = PRODUCTOS[key];
+      if (!grupos[p.grupo]) {
+        const og = document.createElement("optgroup");
+        og.label = p.grupo;
+        sel.appendChild(og);
+        grupos[p.grupo] = og;
+      }
+      const opt = document.createElement("option");
+      opt.value = key;
+      opt.textContent = p.nombre + " · bolsa " + p.bolsa;
+      grupos[p.grupo].appendChild(opt);
+    });
+  });
+}
+
+function poblarBonificaciones(){
+  const grid = document.getElementById("bonifGrid");
+  Object.keys(CATEGORIAS).filter(cat => !CATEGORIAS[cat].sinBonif).forEach(cat => {
+    const field = document.createElement("div");
+    field.className = "field";
+    field.innerHTML =
+      `<label for="bonif_${cat}">Bonificación Cencerro asegurada — ${CATEGORIAS[cat].label} (%)</label>` +
+      `<input type="number" id="bonif_${cat}" value="${CATEGORIAS[cat].bonif}" min="0" step="1">`;
+    grid.appendChild(field);
+  });
+}
 const RECARGO_CONTADO = 0; // el 2% de descuento por contado en Cencerro lo capitaliza Franco, no se traslada al club
 const RECARGO_150 = 0.05;
 
@@ -487,11 +538,9 @@ function calcularClubes(){
   const tc = parseFloat(document.getElementById("tc").value) || 0;
   const margen = (parseFloat(document.getElementById("margen").value) || 0) / 100;
   const finClub = (parseFloat(document.getElementById("finClub").value) || 0) / 100;
-  const bonifRaigras = (parseFloat(document.getElementById("bonifRaigras").value) || 0) / 100;
-  const bonifBermuda = (parseFloat(document.getElementById("bonifBermuda").value) || 0) / 100;
 
   const prod = PRODUCTOS[prodKey];
-  const bonif = prod.categoria === "bermuda" ? -bonifBermuda : -bonifRaigras;
+  const bonif = -bonifDe(prod.categoria);
   const precioConBonif = prod.precio * (1 + bonif);
 
   const compraContado = precioConBonif * (1 + RECARGO_CONTADO);
@@ -518,7 +567,11 @@ function calcularClubes(){
   ).join("");
 
   const bonifNote = document.getElementById("bonifNote");
-  bonifNote.textContent = `Incluye tu bonificación ya asegurada con Cencerro: ${(-bonif*100).toFixed(0)}% (compra propia total).`;
+  bonifNote.textContent = CATEGORIAS[prod.categoria].sinBonif
+    ? `Cencerro no da bonificación por volumen en ${CATEGORIAS[prod.categoria].label}: precio de lista.`
+    : bonif === 0
+    ? `Sin bonificación por volumen cargada para ${CATEGORIAS[prod.categoria].label} (podés cargarla en «Ajustar margen / financiación»).`
+    : `Incluye tu bonificación ya asegurada con Cencerro: ${(-bonif*100).toFixed(0)}% (compra propia total).`;
 
   // --- Solo para vos: desglose de margen ---
   const margContadoMarkup = ventaContado - compraContado;
@@ -542,11 +595,9 @@ function calcularJardines(){
   const kg = parseFloat(document.getElementById("kgJ").value) || 0;
   const tc = parseFloat(document.getElementById("tc").value) || 0;
   const margenJ = (parseFloat(document.getElementById("margenJ").value) || 0) / 100;
-  const bonifRaigras = (parseFloat(document.getElementById("bonifRaigras").value) || 0) / 100;
-  const bonifBermuda = (parseFloat(document.getElementById("bonifBermuda").value) || 0) / 100;
 
   const prod = PRODUCTOS[prodKey];
-  const bonif = prod.categoria === "bermuda" ? -bonifBermuda : -bonifRaigras;
+  const bonif = -bonifDe(prod.categoria);
   const precioConBonif = prod.precio * (1 + bonif);
   const costoJ = precioConBonif * (1 + RECARGO_CONTADO);
   const ventaJ = costoJ * (1 + margenJ);
@@ -560,11 +611,15 @@ function calcularJardines(){
   document.getElementById("margJTotalPedido").textContent = fmtArs(margJ * tc * kg) + "  ·  " + fmtUsd(margJ * kg);
 }
 
-["producto","kg","tc","margen","finClub","bonifRaigras","bonifBermuda"].forEach(id => {
+poblarProductos();
+poblarBonificaciones();
+
+const idsBonif = Object.keys(CATEGORIAS).filter(cat => !CATEGORIAS[cat].sinBonif).map(cat => "bonif_" + cat);
+["producto","kg","tc","margen","finClub"].concat(idsBonif).forEach(id => {
   document.getElementById(id).addEventListener("input", calcularClubes);
   document.getElementById(id).addEventListener("change", calcularClubes);
 });
-["productoJ","kgJ","margenJ"].forEach(id => {
+["productoJ","kgJ","margenJ"].concat(idsBonif).forEach(id => {
   document.getElementById(id).addEventListener("input", calcularJardines);
   document.getElementById(id).addEventListener("change", calcularJardines);
 });

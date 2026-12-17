@@ -297,6 +297,7 @@
     width:100%; padding:13px; border:none; border-radius:10px; background:var(--pine);
     color:#fff; font-family:'Work Sans', sans-serif; font-size:15px; font-weight:600; cursor:pointer;
   }
+  .export-btn.alt{margin-top:10px; background:#fff; color:var(--pine-dark); border:1.5px solid var(--pine);}
   .cards-single{
     grid-template-columns:1fr;
     max-width:280px;
@@ -393,7 +394,8 @@
         </select>
       </div>
     </div>
-    <button type="button" class="export-btn" id="exportClubes">Exportar para el cliente</button>
+    <button type="button" class="export-btn" id="exportClubes">Descargar imagen</button>
+    <button type="button" class="export-btn alt" id="copiarClubes">Copiar mensaje para WhatsApp</button>
   </div>
 
   <details class="priv">
@@ -479,7 +481,8 @@
         <input type="text" id="clienteJ">
       </div>
     </div>
-    <button type="button" class="export-btn" id="exportJardines">Exportar para el cliente</button>
+    <button type="button" class="export-btn" id="exportJardines">Descargar imagen</button>
+    <button type="button" class="export-btn alt" id="copiarJardines">Copiar mensaje para WhatsApp</button>
   </div>
 
   <details class="priv">
@@ -758,7 +761,7 @@ calcularJardines();
 })();
 
 // Imagen para el cliente: sin nombre, empresa, costos, márgenes ni porcentajes
-function imagenCotizacion(jardin){
+function datosCotizacion(jardin){
   const sfx = jardin ? "J" : "";
   const prod = PRODUCTOS[document.getElementById("producto" + sfx).value];
   const kg = parseFloat(document.getElementById("kg" + sfx).value) || 0;
@@ -773,6 +776,42 @@ function imagenCotizacion(jardin){
   const bloques = [];
   if (opcion !== "150") bloques.push({titulo:"Contado", precio:contado, color:"#DCE9DF"});
   if (opcion !== "contado") bloques.push({titulo:"Financiado a 150 días", precio:fin, color:"#F1E4CC", cheques:true});
+  const nombre = prod.nombre.replace(/\s*\(.*?\)/g, "");
+  const semilla = nombre === prod.grupo ? nombre : prod.grupo + " " + nombre;
+  const cantidad = kg.toLocaleString("es-AR") + " kg" + (kg % parseFloat(prod.bolsa) === 0 ? " · bolsas de " + prod.bolsa : "");
+  return {kg, tc, cliente, bloques, semilla, cantidad};
+}
+
+function mensajeCotizacion(jardin){
+  const d = datosCotizacion(jardin);
+  const l = ["*Cotización de semilla* - " + new Date().toLocaleDateString("es-AR")];
+  if (d.cliente) l.push("Para: " + d.cliente);
+  l.push("", "*" + d.semilla + "*", d.cantidad);
+  d.bloques.forEach(b => {
+    l.push("", "*" + b.titulo + "*", fmtUsd(b.precio) + " /kg (" + fmtArs(b.precio * d.tc) + ")",
+           "Total: " + fmtArs(b.precio * d.tc * d.kg) + " (" + fmtUsd(b.precio * d.kg) + ")");
+    if (b.cheques) l.push("5 cheques de " + fmtArs(b.precio * d.tc * d.kg / 5) + " a 30, 60, 90, 120 y 150 días");
+  });
+  l.push("", "Precios finales, puesto en Tandil.",
+         "Pesos calculados a $" + d.tc.toLocaleString("es-AR") + " por dólar. Se ajustan al tipo de cambio del día de facturación.");
+  return l.join("\n");
+}
+
+async function copiar(jardin, btn){
+  const texto = mensajeCotizacion(jardin);
+  let ok = false;
+  try { await navigator.clipboard.writeText(texto); ok = true; } catch(e){
+    const t = document.createElement("textarea");
+    t.value = texto; document.body.appendChild(t); t.select();
+    try { ok = document.execCommand("copy"); } catch(e2){}
+    t.remove();
+  }
+  btn.textContent = ok ? "Copiado, pegalo en WhatsApp" : "No se pudo copiar";
+  setTimeout(() => { btn.textContent = "Copiar mensaje para WhatsApp"; }, 2500);
+}
+
+function imagenCotizacion(jardin){
+  const {kg, tc, cliente, bloques, semilla, cantidad} = datosCotizacion(jardin);
   const altos = bloques.map(b => b.cheques ? 310 : 260);
   const W = 1080, top = cliente ? 380 : 330;
   const H = top + altos.reduce((a,h) => a + h + 30, 0) + 170;
@@ -790,9 +829,8 @@ function imagenCotizacion(jardin){
   txt(hoy, 70, 165, 30, "#5B6B62");
   let y = 225;
   if (cliente) { txt("Para: " + cliente, 70, y, 34, "#232323", 500); y += 55; }
-  const nombre = prod.nombre.replace(/\s*\(.*?\)/g, "");
-  txt(nombre === prod.grupo ? nombre : prod.grupo + " " + nombre, 70, y, 40, "#232323", 600);
-  txt(kg.toLocaleString("es-AR") + " kg" + (kg % parseFloat(prod.bolsa) === 0 ? " · bolsas de " + prod.bolsa : ""), 70, y + 48, 32, "#5B6B62");
+  txt(semilla, 70, y, 40, "#232323", 600);
+  txt(cantidad, 70, y + 48, 32, "#5B6B62");
   y = top;
   bloques.forEach((b, i) => {
     x.fillStyle = b.color; x.beginPath();
@@ -811,23 +849,17 @@ function imagenCotizacion(jardin){
 }
 
 function exportar(jardin){
-  const c = imagenCotizacion(jardin);
-  const url = c.toDataURL("image/png");
-  const bin = atob(url.split(",")[1]);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const file = new File([bytes], "Cotizacion semilla.png", {type:"image/png"});
-  const bajar = () => {
+  imagenCotizacion(jardin).toBlob(blob => {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(file); a.download = file.name;
+    a.href = URL.createObjectURL(blob); a.download = "Cotizacion semilla.png";
     document.body.appendChild(a); a.click(); a.remove();
-  };
-  if (navigator.canShare && navigator.canShare({files:[file]})) {
-    navigator.share({files:[file]}).catch(e => { if (e.name !== "AbortError") bajar(); });
-  } else bajar();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }, "image/png");
 }
 document.getElementById("exportClubes").addEventListener("click", () => exportar(false));
 document.getElementById("exportJardines").addEventListener("click", () => exportar(true));
+document.getElementById("copiarClubes").addEventListener("click", e => copiar(false, e.currentTarget));
+document.getElementById("copiarJardines").addEventListener("click", e => copiar(true, e.currentTarget));
 </script>
 </body>
 </html>

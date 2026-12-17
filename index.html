@@ -307,6 +307,17 @@
     </div>
   </div>
 
+  <div class="adjust-row" style="margin:0 0 18px;">
+    <div class="field">
+      <label for="iva">IVA de la semilla (%)</label>
+      <input type="number" id="iva" value="21" min="0" step="0.5">
+    </div>
+    <div class="field">
+      <label for="flete">Flete puesto en Tandil (USD/kg)</label>
+      <input type="number" id="flete" value="0.05" min="0" step="0.01">
+    </div>
+  </div>
+
   <div class="tabs">
     <button class="tab-btn active" id="tabBtnClubes" type="button">Clubes</button>
     <button class="tab-btn" id="tabBtnJardines" type="button">Jardines y espacios chicos</button>
@@ -525,6 +536,13 @@ function poblarBonificaciones(){
 const RECARGO_CONTADO = 0; // el 2% de descuento por contado en Cencerro lo capitaliza Franco, no se traslada al club
 const RECARGO_150 = 0.05;
 
+function ivaDe(){
+  return (parseFloat(document.getElementById("iva").value) || 0) / 100;
+}
+function fleteDe(){
+  return parseFloat(document.getElementById("flete").value) || 0;
+}
+
 function fmtUsd(n){
   return "USD " + n.toLocaleString("es-AR", {minimumFractionDigits:2, maximumFractionDigits:2});
 }
@@ -543,8 +561,8 @@ function calcularClubes(){
   const bonif = -bonifDe(prod.categoria);
   const precioConBonif = prod.precio * (1 + bonif);
 
-  const compraContado = precioConBonif * (1 + RECARGO_CONTADO);
-  const compra150 = precioConBonif * (1 + RECARGO_150);
+  const compraContado = precioConBonif * (1 + RECARGO_CONTADO) * (1 + ivaDe()) + fleteDe();
+  const compra150 = precioConBonif * (1 + RECARGO_150) * (1 + ivaDe()) + fleteDe();
 
   const ventaContado = compraContado * (1 + margen);
   const venta150 = compra150 * (1 + margen) * (1 + finClub);
@@ -599,7 +617,7 @@ function calcularJardines(){
   const prod = PRODUCTOS[prodKey];
   const bonif = -bonifDe(prod.categoria);
   const precioConBonif = prod.precio * (1 + bonif);
-  const costoJ = precioConBonif * (1 + RECARGO_CONTADO);
+  const costoJ = precioConBonif * (1 + RECARGO_CONTADO) * (1 + ivaDe()) + fleteDe();
   const ventaJ = costoJ * (1 + margenJ);
 
   document.getElementById("precioJUsd").innerHTML = fmtUsd(ventaJ) + '<span style="font-size:15px;">/kg</span>';
@@ -625,6 +643,10 @@ const idsBonif = Object.keys(CATEGORIAS).filter(cat => !CATEGORIAS[cat].sinBonif
 });
 document.getElementById("tc").addEventListener("input", calcularJardines);
 document.getElementById("tc").addEventListener("change", calcularJardines);
+
+["iva","flete"].forEach(id => {
+  ["input","change"].forEach(ev => document.getElementById(id).addEventListener(ev, () => { calcularClubes(); calcularJardines(); }));
+});
 
 const tabBtnClubes = document.getElementById("tabBtnClubes");
 const tabBtnJardines = document.getElementById("tabBtnJardines");

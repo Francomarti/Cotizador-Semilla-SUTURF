@@ -286,6 +286,7 @@
     border-bottom-color:var(--gold);
   }
   body:not(.yo) .priv{display:none !important;}
+  h1{touch-action:manipulation;}
   .export{margin-top:18px;}
   .export .field-row{margin-bottom:10px;}
   .export input[type=text]{
@@ -736,7 +737,14 @@ calcularJardines();
 (function(){
   let yo = false;
   try { yo = localStorage.getItem("yo") === "1"; } catch(e){}
+  // ?yo en el link abre la vista privada directamente
+  if (new URLSearchParams(location.search).has("yo")) {
+    yo = true;
+    try { localStorage.setItem("yo", "1"); } catch(e){}
+  }
+  const abrirAjustes = () => document.querySelectorAll("details.priv").forEach(d => { d.open = yo; });
   document.body.classList.toggle("yo", yo);
+  abrirAjustes();
   let toques = 0, t = null;
   document.querySelector("h1").addEventListener("click", () => {
     clearTimeout(t);
@@ -744,6 +752,7 @@ calcularJardines();
     if (++toques < 5) return;
     toques = 0;
     yo = document.body.classList.toggle("yo");
+    abrirAjustes();
     try { localStorage.setItem("yo", yo ? "1" : "0"); } catch(e){}
   });
 })();

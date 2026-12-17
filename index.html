@@ -316,6 +316,10 @@
       <label for="flete">Flete puesto en Tandil (USD/kg)</label>
       <input type="number" id="flete" value="0.05" min="0" step="0.01">
     </div>
+    <div class="field">
+      <label for="descContado">Descuento Cencerro por pagarle contado (%)</label>
+      <input type="number" id="descContado" value="2" min="0" step="0.5">
+    </div>
   </div>
 
   <div class="tabs">
@@ -388,6 +392,7 @@
       <div class="internal-col">
         <div class="internal-col-label">Contado</div>
         <div class="internal-line"><span>Margen por markup</span><span id="margContadoMarkup">USD 0,00/kg</span></div>
+        <div class="internal-line"><span>Descuento contado de Cencerro</span><span id="margContadoDesc">USD 0,00/kg</span></div>
         <div class="internal-line total"><span>Margen bruto total</span><span id="margContadoTotal">USD 0,00/kg</span></div>
         <div class="internal-line sub"><span>Sobre el pedido</span><span id="margContadoTotalPedido">$0</span></div>
       </div>
@@ -543,6 +548,10 @@ function fleteDe(){
   return parseFloat(document.getElementById("flete").value) || 0;
 }
 
+function ahorroContadoDe(precioConBonif){
+  return precioConBonif * (1 + ivaDe()) * (parseFloat(document.getElementById("descContado").value) || 0) / 100;
+}
+
 function fmtUsd(n){
   return "USD " + n.toLocaleString("es-AR", {minimumFractionDigits:2, maximumFractionDigits:2});
 }
@@ -593,13 +602,16 @@ function calcularClubes(){
 
   // --- Solo para vos: desglose de margen ---
   const margContadoMarkup = ventaContado - compraContado;
+  const margContadoDesc = ahorroContadoDe(precioConBonif);
+  const margContadoTotal = margContadoMarkup + margContadoDesc;
   const margFinMarkup = compra150 * margen;
   const margFinFinanciacion = compra150 * (1 + margen) * finClub;
   const margFinTotal = margFinMarkup + margFinFinanciacion;
 
   document.getElementById("margContadoMarkup").textContent = fmtUsd(margContadoMarkup) + "/kg";
-  document.getElementById("margContadoTotal").textContent = fmtUsd(margContadoMarkup) + "/kg";
-  document.getElementById("margContadoTotalPedido").textContent = fmtArs(margContadoMarkup * tc * kg) + "  ·  " + fmtUsd(margContadoMarkup * kg);
+  document.getElementById("margContadoDesc").textContent = fmtUsd(margContadoDesc) + "/kg";
+  document.getElementById("margContadoTotal").textContent = fmtUsd(margContadoTotal) + "/kg";
+  document.getElementById("margContadoTotalPedido").textContent = fmtArs(margContadoTotal * tc * kg) + "  ·  " + fmtUsd(margContadoTotal * kg);
 
   document.getElementById("margFinMarkup").textContent = fmtUsd(margFinMarkup) + "/kg";
   document.getElementById("margFinFinanciacion").textContent = fmtUsd(margFinFinanciacion) + "/kg";
@@ -624,7 +636,7 @@ function calcularJardines(){
   document.getElementById("precioJArs").textContent = fmtArs(ventaJ * tc) + " /kg";
   document.getElementById("totalJ").textContent = fmtArs(ventaJ * tc * kg) + "  ·  " + fmtUsd(ventaJ * kg);
 
-  const margJ = ventaJ - costoJ;
+  const margJ = ventaJ - costoJ + ahorroContadoDe(precioConBonif);
   document.getElementById("margJTotal").textContent = fmtUsd(margJ) + "/kg";
   document.getElementById("margJTotalPedido").textContent = fmtArs(margJ * tc * kg) + "  ·  " + fmtUsd(margJ * kg);
 }
@@ -644,7 +656,7 @@ const idsBonif = Object.keys(CATEGORIAS).filter(cat => !CATEGORIAS[cat].sinBonif
 document.getElementById("tc").addEventListener("input", calcularJardines);
 document.getElementById("tc").addEventListener("change", calcularJardines);
 
-["iva","flete"].forEach(id => {
+["iva","flete","descContado"].forEach(id => {
   ["input","change"].forEach(ev => document.getElementById(id).addEventListener(ev, () => { calcularClubes(); calcularJardines(); }));
 });
 

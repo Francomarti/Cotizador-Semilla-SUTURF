@@ -285,6 +285,17 @@
     font-weight:600;
     border-bottom-color:var(--gold);
   }
+  body:not(.yo) .priv{display:none !important;}
+  .export{margin-top:18px;}
+  .export .field-row{margin-bottom:10px;}
+  .export input[type=text]{
+    width:100%; padding:11px 12px; border:1.5px solid var(--line); border-radius:8px;
+    background:#fff; font-family:'Work Sans', sans-serif; font-size:16px; color:var(--ink);
+  }
+  .export-btn{
+    width:100%; padding:13px; border:none; border-radius:10px; background:var(--pine);
+    color:#fff; font-family:'Work Sans', sans-serif; font-size:15px; font-weight:600; cursor:pointer;
+  }
   .cards-single{
     grid-template-columns:1fr;
     max-width:280px;
@@ -307,7 +318,7 @@
     </div>
   </div>
 
-  <div class="adjust-row" style="margin:0 0 18px;">
+  <div class="adjust-row priv" style="margin:0 0 18px;">
     <div class="field">
       <label for="iva">IVA de la semilla (%)</label>
       <input type="number" id="iva" value="21" min="0" step="0.5">
@@ -340,7 +351,7 @@
     </div>
   </div>
 
-  <div class="note" id="bonifNote">Incluye tu bonificación por volumen ya asegurada con Cencerro (compra propia de 3.000+ kg).</div>
+  <div class="note priv" id="bonifNote">Incluye tu bonificación por volumen ya asegurada con Cencerro (compra propia de 3.000+ kg).</div>
 
   <div class="cards">
     <div class="card contado">
@@ -366,7 +377,25 @@
     </div>
   </div>
 
-  <details>
+  <div class="export">
+    <div class="field-row">
+      <div class="field">
+        <label for="cliente">Cliente (opcional)</label>
+        <input type="text" id="cliente" placeholder="Club...">
+      </div>
+      <div class="field">
+        <label for="opcion">Qué le mandás</label>
+        <select id="opcion">
+          <option value="ambas">Contado y 150 días</option>
+          <option value="contado">Solo contado</option>
+          <option value="150">Solo 150 días</option>
+        </select>
+      </div>
+    </div>
+    <button type="button" class="export-btn" id="exportClubes">Exportar para el cliente</button>
+  </div>
+
+  <details class="priv">
     <summary>Ajustar margen / financiación</summary>
     <div class="adjust-row">
       <div class="field">
@@ -382,11 +411,11 @@
     <div class="foot">Bonificación por volumen que tenés asegurada con Cencerro, por especie. Raigrás anual, festuca alta (5% desde 500 kg, 10% desde 1.000 kg), trébol y bermuda (5% desde 200 kg): cargá el % cuando tengas el volumen confirmado. Festuca rubra y poa no tienen bonificación.</div>
   </details>
 
-  <div class="foot">
+  <div class="foot priv">
     Precios de referencia Cencerro + bonificación por volumen ya incluidas. El precio en pesos usa el dólar cargado arriba y puede variar según el tipo de cambio del día de facturación.
   </div>
 
-  <div class="internal">
+  <div class="internal priv">
     <div class="internal-title">Solo para vos (no se lo muestres al club)</div>
     <div class="internal-grid">
       <div class="internal-col">
@@ -422,7 +451,7 @@
     </div>
   </div>
 
-  <div class="note">Mismo costo base que en Clubes (incluye tu bonificación por volumen), pero con el margen minorista que definas abajo.</div>
+  <div class="note priv">Mismo costo base que en Clubes (incluye tu bonificación por volumen), pero con el margen minorista que definas abajo.</div>
 
   <div class="cards cards-single">
     <div class="card contado">
@@ -436,7 +465,17 @@
     </div>
   </div>
 
-  <details>
+  <div class="export">
+    <div class="field-row">
+      <div class="field">
+        <label for="clienteJ">Cliente (opcional)</label>
+        <input type="text" id="clienteJ">
+      </div>
+    </div>
+    <button type="button" class="export-btn" id="exportJardines">Exportar para el cliente</button>
+  </div>
+
+  <details class="priv">
     <summary>Ajustar margen</summary>
     <div class="adjust-row">
       <div class="field">
@@ -446,11 +485,11 @@
     </div>
   </details>
 
-  <div class="foot">
+  <div class="foot priv">
     Pensado para bolsas sueltas o pedidos chicos (jardines, quintas, espacios reducidos), donde no aplica la bonificación por volumen que negocia cada club.
   </div>
 
-  <div class="internal">
+  <div class="internal priv">
     <div class="internal-title">Solo para vos (no se lo muestres al cliente)</div>
     <div class="internal-grid internal-grid-single">
       <div class="internal-col">
@@ -680,6 +719,94 @@ tabBtnJardines.addEventListener("click", () => {
 
 calcularClubes();
 calcularJardines();
+
+// Vista privada: 5 toques en "Cotizador" la abren o la cierran (se recuerda en este dispositivo)
+(function(){
+  let yo = false;
+  try { yo = localStorage.getItem("yo") === "1"; } catch(e){}
+  document.body.classList.toggle("yo", yo);
+  let toques = 0, t = null;
+  document.querySelector("h1").addEventListener("click", () => {
+    clearTimeout(t);
+    t = setTimeout(() => { toques = 0; }, 1500);
+    if (++toques < 5) return;
+    toques = 0;
+    yo = document.body.classList.toggle("yo");
+    try { localStorage.setItem("yo", yo ? "1" : "0"); } catch(e){}
+  });
+})();
+
+// Imagen para el cliente: sin nombre, empresa, costos, márgenes ni porcentajes
+function imagenCotizacion(jardin){
+  const sfx = jardin ? "J" : "";
+  const prod = PRODUCTOS[document.getElementById("producto" + sfx).value];
+  const kg = parseFloat(document.getElementById("kg" + sfx).value) || 0;
+  const tc = parseFloat(document.getElementById("tc").value) || 0;
+  const cliente = document.getElementById("cliente" + sfx).value.trim();
+  const opcion = jardin ? "contado" : document.getElementById("opcion").value;
+  const base = prod.precio * (1 - bonifDe(prod.categoria));
+  const m = (parseFloat(document.getElementById(jardin ? "margenJ" : "margen").value) || 0) / 100;
+  const finClub = (parseFloat(document.getElementById("finClub").value) || 0) / 100;
+  const contado = (base * (1 + RECARGO_CONTADO) * (1 + ivaDe()) + fleteDe()) * (1 + m);
+  const fin = (base * (1 + RECARGO_150) * (1 + ivaDe()) + fleteDe()) * (1 + m) * (1 + finClub);
+  const bloques = [];
+  if (opcion !== "150") bloques.push({titulo:"Contado", precio:contado, color:"#DCE9DF"});
+  if (opcion !== "contado") bloques.push({titulo:"Financiado a 150 días", precio:fin, color:"#F1E4CC", cheques:true});
+  const altos = bloques.map(b => b.cheques ? 310 : 260);
+  const W = 1080, top = cliente ? 380 : 330;
+  const H = top + altos.reduce((a,h) => a + h + 30, 0) + 170;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  const txt = (s, px, y, size, color, peso, der) => {
+    x.font = (peso || 400) + " " + size + "px 'Work Sans', sans-serif";
+    while (x.measureText(s).width > 940 && size > 20) { size -= 2; x.font = (peso || 400) + " " + size + "px 'Work Sans', sans-serif"; }
+    x.fillStyle = color; x.textAlign = der ? "right" : "left"; x.fillText(s, px, y);
+  };
+  x.fillStyle = "#F6F1E7"; x.fillRect(0, 0, W, H);
+  x.fillStyle = "#1F4D3A"; x.fillRect(0, 0, W, 14);
+  const hoy = new Date().toLocaleDateString("es-AR");
+  txt("Cotización de semilla", 70, 110, 52, "#153627", 700);
+  txt(hoy, 70, 165, 30, "#5B6B62");
+  let y = 225;
+  if (cliente) { txt("Para: " + cliente, 70, y, 34, "#232323", 500); y += 55; }
+  const nombre = prod.nombre.replace(/\s*\(.*?\)/g, "");
+  txt(nombre === prod.grupo ? nombre : prod.grupo + " " + nombre, 70, y, 40, "#232323", 600);
+  txt(kg.toLocaleString("es-AR") + " kg" + (kg % parseFloat(prod.bolsa) === 0 ? " · bolsas de " + prod.bolsa : ""), 70, y + 48, 32, "#5B6B62");
+  y = top;
+  bloques.forEach((b, i) => {
+    x.fillStyle = b.color; x.beginPath();
+    if (x.roundRect) x.roundRect(50, y, W - 100, altos[i], 26); else x.rect(50, y, W - 100, altos[i]);
+    x.fill();
+    txt(b.titulo, 90, y + 64, 34, "#153627", 600);
+    txt(fmtUsd(b.precio) + " /kg", 90, y + 148, 68, "#153627", 700);
+    txt(fmtArs(b.precio * tc) + " /kg", W - 90, y + 148, 32, "#5B6B62", 400, true);
+    txt("Total: " + fmtArs(b.precio * tc * kg) + "  ·  " + fmtUsd(b.precio * kg), 90, y + 218, 34, "#232323", 600);
+    if (b.cheques) txt("5 cheques de " + fmtArs(b.precio * tc * kg / 5) + " a 30, 60, 90, 120 y 150 días", 90, y + 270, 30, "#232323");
+    y += altos[i] + 30;
+  });
+  txt("Precios finales, puesto en Tandil.", 70, y + 55, 28, "#5B6B62");
+  txt("Pesos calculados a $" + tc.toLocaleString("es-AR") + " por dólar. Se ajustan al tipo de cambio del día de facturación.", 70, y + 100, 26, "#5B6B62");
+  return c;
+}
+
+function exportar(jardin){
+  const c = imagenCotizacion(jardin);
+  const url = c.toDataURL("image/png");
+  const bin = atob(url.split(",")[1]);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const file = new File([bytes], "Cotizacion semilla.png", {type:"image/png"});
+  const bajar = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file); a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  if (navigator.canShare && navigator.canShare({files:[file]})) {
+    navigator.share({files:[file]}).catch(e => { if (e.name !== "AbortError") bajar(); });
+  } else bajar();
+}
+document.getElementById("exportClubes").addEventListener("click", () => exportar(false));
+document.getElementById("exportJardines").addEventListener("click", () => exportar(true));
 </script>
 </body>
 </html>
